@@ -1,0 +1,285 @@
+.app-shell {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+  background: #17181d;
+  color: #d4d4d4;
+}
+
+/* --- Sidebar / Project list --- */
+
+.app-sidebar {
+  width: 220px;
+  flex-shrink: 0;
+  background: #1b1c22;
+  border-right: 1px solid #2a2b33;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.project-list {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 10px;
+  gap: 8px;
+}
+
+.project-list-header {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #7d7f8a;
+  padding: 4px 6px;
+}
+
+.project-list-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  overflow-y: auto;
+}
+
+.project-list-row {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+}
+
+.project-list-row:hover {
+  background: #2a2b33;
+}
+
+.project-list-item {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: #d4d4d4;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.project-list-remove-btn {
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1;
+  padding: 4px 8px;
+  margin-right: 4px;
+  border-radius: 4px;
+  opacity: 0.5;
+}
+
+.project-list-remove-btn:hover {
+  opacity: 1;
+  background: #3a3c46;
+}
+
+.project-list-empty {
+  color: #6b6d78;
+  font-size: 12px;
+  padding: 8px 10px;
+}
+
+.project-list-add-btn {
+  background: #2d6cdf;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.project-list-add-btn:hover {
+  background: #3b78e7;
+}
+
+.project-list-add-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* --- Main area: tab bar + terminal --- */
+
+.app-main {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tab-bar {
+  display: flex;
+  align-items: stretch;
+  background: #1b1c22;
+  border-bottom: 1px solid #2a2b33;
+  min-height: 36px;
+  overflow-x: auto;
+}
+
+.tab-bar-empty {
+  align-items: center;
+  padding: 0 12px;
+  color: #6b6d78;
+  font-size: 12px;
+}
+
+.tab-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 14px;
+  color: #9a9ca6;
+  font-size: 13px;
+  border-right: 1px solid #2a2b33;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.tab-item:hover {
+  background: #24252c;
+  color: #d4d4d4;
+}
+
+.tab-item-active {
+  background: #17181d;
+  color: #f0f0f2;
+  box-shadow: inset 0 -2px 0 #2d6cdf;
+}
+
+.tab-item-close {
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: 4px;
+  opacity: 0.6;
+}
+
+.tab-item-close:hover {
+  opacity: 1;
+  background: #3a3c46;
+}
+
+/* Tabs currently placed in a split-view pane (see TabBar's right-click menu) */
+.tab-item-split {
+  color: #f0f0f2;
+  box-shadow: inset 0 -2px 0 #6b9b4f;
+}
+
+.tab-context-menu {
+  position: fixed;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  background: #24252c;
+  border: 1px solid #3a3c46;
+  border-radius: 6px;
+  padding: 4px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.tab-context-menu button {
+  background: transparent;
+  border: none;
+  color: #d4d4d4;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: default;
+}
+
+.tab-context-menu button:hover {
+  background: #2d6cdf;
+  color: white;
+}
+
+.app-terminal-area {
+  flex: 1 1 auto;
+  position: relative;
+  min-height: 0;
+  background: #1e1e1e;
+}
+
+.app-terminal-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b6d78;
+  font-size: 13px;
+}
+
+.terminal-pane {
+  position: absolute;
+  inset: 0;
+}
+
+/* Split-view panes (left/right inline-styled per-instance in Terminal.jsx;
+   this just adds the visual divider between them). */
+.terminal-pane-split-right {
+  border-left: 1px solid #2a2b33;
+}
+
+.terminal-container {
+  height: 100%;
+  width: 100%;
+  padding: 4px 0 0 8px;
+}
+
+.terminal-overlay {
+  position: absolute;
+  pointer-events: none;
+  color: #9a9ca6;
+  font-size: 13px;
+}
+
+.terminal-overlay-connecting {
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.terminal-overlay-exited {
+  left: 8px;
+  bottom: 8px;
+  pointer-events: auto;
+}
+
+.terminal-overlay-exited button {
+  background: #2d6cdf;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.terminal-overlay-exited button:hover {
+  background: #3b78e7;
+}
+
+.terminal-overlay-exited button:disabled {
+  opacity: 0.6;
+}

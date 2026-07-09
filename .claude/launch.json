@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "webui-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "webui", "run", "dev"],
+      "port": 5173,
+      "autoPort": true
+    }
+  ]
+}

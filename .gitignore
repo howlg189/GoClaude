@@ -1,0 +1,12 @@
+# .NET
+app/bin/
+app/obj/
+*.user
+
+# Node / Vite
+webui/node_modules/
+webui/dist/
+
+# OS
+Thumbs.db
+.DS_Store
