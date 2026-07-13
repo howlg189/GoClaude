@@ -69,16 +69,8 @@ export default function Terminal({ sessionId, projectId, active, splitSide = nul
     // needed here; calling navigator.clipboard.readText() ourselves on top of
     // this was tried and caused every Ctrl+V to paste twice (verified via
     // direct testing - see bugs.md).
-    // Ctrl+Shift+C: plain Ctrl+C must keep sending SIGINT (\x03) to whatever's
-    // running in the PTY, so it can't double as copy - this is the escape
-    // hatch for keyboard-driven selections (e.g. Shift+Arrow) alongside the
-    // drag-to-select-copies behavior wired up below.
     term.attachCustomKeyEventHandler((e) => {
       if (e.type === 'keydown' && !e.repeat && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
-        return false;
-      }
-      if (e.type === 'keydown' && !e.repeat && e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'c') {
-        copySelection();
         return false;
       }
       return true;
@@ -104,23 +96,6 @@ export default function Terminal({ sessionId, projectId, active, splitSide = nul
       pasteFromClipboard();
     };
     containerRef.current.addEventListener('contextmenu', handleContextMenu);
-
-    // Drag-to-select-copies, matching Windows Terminal's default convention:
-    // xterm.js lets a drag visually select text but never writes it anywhere
-    // on its own. Firing on mouseup (rather than xterm's onSelectionChange,
-    // which fires continuously mid-drag) copies once, when the selection is
-    // actually finalized.
-    async function copySelection() {
-      if (!term.hasSelection()) return;
-      try {
-        await navigator.clipboard.writeText(term.getSelection());
-      } catch (err) {
-        console.error('[Terminal] clipboard copy failed', err);
-      }
-    }
-
-    const handleMouseUp = () => copySelection();
-    containerRef.current.addEventListener('mouseup', handleMouseUp);
 
     // A bare shell prints its own mode-set codes and banner almost instantly
     // on spawn, long before claude agents finishes its own multi-second
@@ -174,7 +149,6 @@ export default function Terminal({ sessionId, projectId, active, splitSide = nul
       clearTimeout(connectingSafetyTimeout);
       resizeObserver.disconnect();
       containerRef.current?.removeEventListener('contextmenu', handleContextMenu);
-      containerRef.current?.removeEventListener('mouseup', handleMouseUp);
       unsubscribeOutput();
       unsubscribeExit();
       onDataDisposable.dispose();
