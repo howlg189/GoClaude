@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Terminal as XTerm } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
+import { Unicode11Addon } from '@xterm/addon-unicode11';
 import '@xterm/xterm/css/xterm.css';
 import { subscribe, sendPtyInput, sendResize, sendRequest } from '../bridge/hostBridge';
 
@@ -19,6 +20,12 @@ export default function Terminal({ sessionId, projectId, active, splitSide = nul
   const containerRef = useRef(null);
   const xtermRef = useRef(null);
   const fitAddonRef = useRef(null);
+  // Last (cols,rows) actually sent to the PTY. Guards against re-signaling the
+  // TUI a resize it already has - a redundant resize forces claude agents to
+  // repaint at a "new" width, and during scroll the scrollbar showing/hiding
+  // flips the fitted width by ~1 column repeatedly, so without this guard the
+  // TUI thrashes and reflows visibly (see improvements.md - resize debounce).
+  const lastSizeRef = useRef({ cols: 0, rows: 0 });
   // "연결 중..." until the first ptyOutput for this session arrives - real
   // claude agents startup takes several real seconds, see improvements.md #1.
   const [connecting, setConnecting] = useState(true);
@@ -30,10 +37,20 @@ export default function Terminal({ sessionId, projectId, active, splitSide = nul
     if (!containerRef.current) return;
 
     const term = new XTerm({
-      convertEol: true,
+      // No convertEol: claude agents runs as a full-screen alternate-buffer TUI
+      // that positions the cursor with absolute addressing. convertEol (LF->CRLF
+      // on write) is a line-oriented-output convenience that only risks spurious
+      // column resets under a cursor-addressed TUI - our own \r\n writes below
+      // are already explicit.
       cursorBlink: true,
       fontFamily: '"Cascadia Mono", "Consolas", "Courier New", monospace',
       fontSize: 14,
+      // Width table must match the TUI's own string-width math. xterm's default
+      // (Unicode 6) counts many emoji / ambiguous-width glyphs as 1 cell while
+      // claude agents counts them as 2, so wrap points and cursor moves drift by
+      // a cell per such glyph and the redraw garbles (tables, ✅/❌, box-drawing).
+      // The unicode11 provider aligns xterm with the TUI - registered below.
+      allowProposedApi: true,
       theme: {
         background: '#1e1e1e',
         foreground: '#d4d4d4',
@@ -42,6 +59,8 @@ export default function Terminal({ sessionId, projectId, active, splitSide = nul
     });
     const fitAddon = new FitAddon();
     term.loadAddon(fitAddon);
+    term.loadAddon(new Unicode11Addon());
+    term.unicode.activeVersion = '11';
     term.open(containerRef.current);
 
     xtermRef.current = term;
@@ -134,19 +153,31 @@ export default function Terminal({ sessionId, projectId, active, splitSide = nul
       setExited(true);
     });
 
+    // Debounced so a burst of ResizeObserver callbacks (window drag, scrollbar
+    // appearing/disappearing during scroll) collapses into a single fit()+resize
+    // once it settles, and only signals the PTY when the fitted grid actually
+    // changed - see lastSizeRef.
+    let resizeDebounceTimer = null;
     const resizeObserver = new ResizeObserver(() => {
-      if (!fitAddonRef.current || !xtermRef.current) return;
-      try {
-        fitAddonRef.current.fit();
-      } catch {
-        return;
-      }
-      sendResize(sessionId, xtermRef.current.cols, xtermRef.current.rows);
+      if (resizeDebounceTimer) clearTimeout(resizeDebounceTimer);
+      resizeDebounceTimer = setTimeout(() => {
+        if (!fitAddonRef.current || !xtermRef.current) return;
+        try {
+          fitAddonRef.current.fit();
+        } catch {
+          return;
+        }
+        const { cols, rows } = xtermRef.current;
+        if (cols === lastSizeRef.current.cols && rows === lastSizeRef.current.rows) return;
+        lastSizeRef.current = { cols, rows };
+        sendResize(sessionId, cols, rows);
+      }, 100);
     });
     resizeObserver.observe(containerRef.current);
 
     return () => {
       clearTimeout(connectingSafetyTimeout);
+      if (resizeDebounceTimer) clearTimeout(resizeDebounceTimer);
       resizeObserver.disconnect();
       containerRef.current?.removeEventListener('contextmenu', handleContextMenu);
       unsubscribeOutput();
@@ -170,7 +201,11 @@ export default function Terminal({ sessionId, projectId, active, splitSide = nul
     } catch {
       return;
     }
-    sendResize(sessionId, xtermRef.current.cols, xtermRef.current.rows);
+    const { cols, rows } = xtermRef.current;
+    if (cols !== lastSizeRef.current.cols || rows !== lastSizeRef.current.rows) {
+      lastSizeRef.current = { cols, rows };
+      sendResize(sessionId, cols, rows);
+    }
     xtermRef.current.focus();
   }, [active, splitSide, sessionId]);
 

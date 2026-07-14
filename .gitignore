@@ -10,3 +10,6 @@ webui/dist/
 # OS
 Thumbs.db
 .DS_Store
+
+# Claude Code session worktrees
+.claude/worktrees/

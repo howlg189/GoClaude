@@ -30,6 +30,12 @@ public sealed class BridgeRouter
         public readonly object Lock = new();
         public MemoryStream Pending = new();
         public System.Threading.Timer? Timer;
+
+        // Stateful decoder so a multibyte UTF-8 sequence split across two flushes
+        // (e.g. a 3-byte Hangul syllable straddling the 4KB/8ms boundary) is not
+        // decoded as two independent broken halves (U+FFFD). GetChars(flush:false)
+        // holds back any trailing incomplete bytes and prepends them next call.
+        public readonly System.Text.Decoder Decoder = System.Text.Encoding.UTF8.GetDecoder();
     }
 
     private readonly Dictionary<string, OutputBuffer> _outputBuffers = new();
@@ -225,7 +231,17 @@ public sealed class BridgeRouter
         buf.Timer?.Dispose();
         buf.Timer = null;
 
-        var text = System.Text.Encoding.UTF8.GetString(bytes);
+        // flush:false keeps a partial trailing sequence inside the decoder for
+        // the next flush instead of emitting a replacement char mid-glyph.
+        var chars = new char[buf.Decoder.GetCharCount(bytes, 0, bytes.Length, flush: false)];
+        int charCount = buf.Decoder.GetChars(bytes, 0, bytes.Length, chars, 0, flush: false);
+        if (charCount == 0)
+        {
+            // Whole chunk was an incomplete sequence held back for next flush.
+            return;
+        }
+
+        var text = new string(chars, 0, charCount);
         Post("ptyOutput", sessionId, new { sessionId, data = text });
     }
 
