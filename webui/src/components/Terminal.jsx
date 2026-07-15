@@ -116,6 +116,28 @@ export default function Terminal({ sessionId, projectId, active, splitSide = nul
     };
     containerRef.current.addEventListener('contextmenu', handleContextMenu);
 
+    // Select-to-copy. xterm.js never writes a selection to the clipboard on
+    // its own, so a drag-select would only highlight and go nowhere - which is
+    // exactly the "dragging text doesn't copy" symptom. Copy the current
+    // selection on left-button mouse-up: the mouse gesture supplies the user
+    // activation navigator.clipboard.writeText() needs, and the page is a
+    // secure https://appassets.example context so the async clipboard API is
+    // available (write needs no host permission, unlike the ClipboardRead the
+    // C# side grants for paste). Guard on button 0 - the right button is the
+    // paste gesture above, and copying on it would clobber the clipboard right
+    // before pasteFromClipboard() reads it. Double/triple-click word/line
+    // selects also end in a left mouse-up, so they're covered too.
+    const handleMouseUp = (e) => {
+      if (e.button !== 0) return;
+      if (!term.hasSelection()) return;
+      const selection = term.getSelection();
+      if (!selection) return;
+      navigator.clipboard.writeText(selection).catch((err) => {
+        console.error('[Terminal] clipboard copy failed', err);
+      });
+    };
+    containerRef.current.addEventListener('mouseup', handleMouseUp);
+
     // A bare shell prints its own mode-set codes and banner almost instantly
     // on spawn, long before claude agents finishes its own multi-second
     // startup and renders anything visible - clearing `connecting` on the
@@ -180,6 +202,7 @@ export default function Terminal({ sessionId, projectId, active, splitSide = nul
       if (resizeDebounceTimer) clearTimeout(resizeDebounceTimer);
       resizeObserver.disconnect();
       containerRef.current?.removeEventListener('contextmenu', handleContextMenu);
+      containerRef.current?.removeEventListener('mouseup', handleMouseUp);
       unsubscribeOutput();
       unsubscribeExit();
       onDataDisposable.dispose();
